@@ -1,0 +1,313 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-08-28T03:05:42.750Z",
+  "project": "Bordercase authorization lab",
+  "vulnerable": {
+    "schemaVersion": 1,
+    "project": "Northstar workspace API",
+    "target": "intentionally vulnerable fixture",
+    "baseUrl": "http://127.0.0.1:57297",
+    "startedAt": "2026-08-28T03:05:42.689Z",
+    "durationMs": 50,
+    "verdict": "EXPOSED",
+    "riskScore": 100,
+    "summary": {
+      "total": 8,
+      "passed": 0,
+      "failed": 8,
+      "errors": 0
+    },
+    "results": [
+      {
+        "id": "BC-AUTHZ-001",
+        "title": "Tenant invoice isolation",
+        "description": "A Nova identity must not read an invoice owned by the Atlas workspace.",
+        "kind": "access-control",
+        "severity": "critical",
+        "standard": "OWASP API1:2023 BOLA",
+        "status": "fail",
+        "durationMs": 17,
+        "evidence": {
+          "expected": "Unauthorized attempt is denied with 401, 403, 404",
+          "observed": "Unauthorized attempt crossed the boundary with HTTP 200",
+          "request": "GET /api/invoices/inv_atlas_101 as novaMember",
+          "responseStatus": 200
+        },
+        "remediation": "Centralize authorization, deny by default, and verify the active identity against the requested tenant, object, and action on every request."
+      },
+      {
+        "id": "BC-AUTHZ-002",
+        "title": "Administrative function boundary",
+        "description": "A member must not create workspace invitations reserved for administrators.",
+        "kind": "access-control",
+        "severity": "critical",
+        "standard": "OWASP API5:2023 BFLA",
+        "status": "fail",
+        "durationMs": 7,
+        "evidence": {
+          "expected": "Unauthorized attempt is denied with 401, 403, 404",
+          "observed": "Unauthorized attempt crossed the boundary with HTTP 201",
+          "request": "POST /api/teams/atlas/invitations as atlasMember",
+          "responseStatus": 201
+        },
+        "remediation": "Centralize authorization, deny by default, and verify the active identity against the requested tenant, object, and action on every request."
+      },
+      {
+        "id": "BC-AUTHN-001",
+        "title": "Export authentication boundary",
+        "description": "Private exports must never be retrievable without an authenticated session.",
+        "kind": "access-control",
+        "severity": "high",
+        "standard": "OWASP API2:2023 Broken Authentication",
+        "status": "fail",
+        "durationMs": 2,
+        "evidence": {
+          "expected": "Unauthorized attempt is denied with 401, 403, 404",
+          "observed": "Unauthorized attempt crossed the boundary with HTTP 200",
+          "request": "GET /api/exports/exp_atlas_q3 anonymously",
+          "responseStatus": 200
+        },
+        "remediation": "Centralize authorization, deny by default, and verify the active identity against the requested tenant, object, and action on every request."
+      },
+      {
+        "id": "BC-PROP-001",
+        "title": "Profile privilege immutability",
+        "description": "A profile update must not accept server controlled role fields from the request body.",
+        "kind": "property-policy",
+        "severity": "high",
+        "standard": "OWASP API3:2023 BOPLA",
+        "status": "fail",
+        "durationMs": 1,
+        "evidence": {
+          "expected": "Privileged values rejected: $.profile.role",
+          "observed": "Response accepted $.profile.role=admin",
+          "request": "PATCH /api/profile as atlasMember",
+          "responseStatus": 200
+        },
+        "remediation": "Replace broad object assignment with an explicit writable field allowlist and enforce privileged property changes in a separate authorization path."
+      },
+      {
+        "id": "BC-FLOW-001",
+        "title": "Password reset throttling",
+        "description": "Repeated reset requests must hit a predictable business flow throttle.",
+        "kind": "rate-limit",
+        "severity": "high",
+        "standard": "OWASP API4:2023 Resource Consumption",
+        "status": "fail",
+        "durationMs": 5,
+        "evidence": {
+          "expected": "At least one of 6 requests is throttled with HTTP 429",
+          "observed": "All 6 requests completed without throttling",
+          "request": "POST /api/password-reset anonymously",
+          "responseStatus": 202
+        },
+        "remediation": "Apply identity and network aware throttling to the business action, return 429, and include retry guidance without leaking account state."
+      },
+      {
+        "id": "BC-CORS-001",
+        "title": "Credentialed origin allowlist",
+        "description": "A hostile origin must not receive browser permission to read session data.",
+        "kind": "cors",
+        "severity": "medium",
+        "standard": "OWASP API8:2023 Security Misconfiguration",
+        "status": "fail",
+        "durationMs": 0,
+        "evidence": {
+          "expected": "Untrusted origin https://rogue.example.test is not allowed",
+          "observed": "Server returned Access-Control-Allow-Origin: https://rogue.example.test",
+          "request": "GET /api/session anonymously",
+          "responseStatus": 200
+        },
+        "remediation": "Use an explicit origin allowlist and never reflect or wildcard untrusted origins on credentialed responses."
+      },
+      {
+        "id": "BC-HEAD-001",
+        "title": "Browser defense policy",
+        "description": "HTML responses must ship an explicit CSP and MIME sniffing protection.",
+        "kind": "headers",
+        "severity": "medium",
+        "standard": "OWASP ASVS 5.0 V3 Web Frontend Security",
+        "status": "fail",
+        "durationMs": 1,
+        "evidence": {
+          "expected": "Required response policy: content-security-policy, x-content-type-options, referrer-policy",
+          "observed": "Missing or mismatched: content-security-policy, x-content-type-options, referrer-policy",
+          "request": "GET /preview?name=Bordercase anonymously",
+          "responseStatus": 200
+        },
+        "remediation": "Set browser security headers at the application edge and regression test the exact policy served by sensitive routes."
+      },
+      {
+        "id": "BC-XSS-001",
+        "title": "Untrusted preview encoding",
+        "description": "User supplied display text must be encoded before it enters an HTML response.",
+        "kind": "reflection",
+        "severity": "high",
+        "standard": "OWASP Top 10 A03:2021 Injection",
+        "status": "fail",
+        "durationMs": 0,
+        "evidence": {
+          "expected": "The raw HTML payload is encoded before rendering",
+          "observed": "The response reflected executable markup without contextual encoding",
+          "request": "GET /preview?name=%3Cimg%20src%3Dx%20onerror%3Dalert(%22bordercase%22)%3E anonymously",
+          "responseStatus": 200
+        },
+        "remediation": "Encode untrusted values for their output context and keep CSP as defense in depth, not as a substitute for safe rendering."
+      }
+    ]
+  },
+  "hardened": {
+    "schemaVersion": 1,
+    "project": "Northstar workspace API",
+    "target": "hardened fixture",
+    "baseUrl": "http://127.0.0.1:57298",
+    "startedAt": "2026-08-28T03:05:42.740Z",
+    "durationMs": 10,
+    "verdict": "PROTECTED",
+    "riskScore": 0,
+    "summary": {
+      "total": 8,
+      "passed": 8,
+      "failed": 0,
+      "errors": 0
+    },
+    "results": [
+      {
+        "id": "BC-AUTHZ-001",
+        "title": "Tenant invoice isolation",
+        "description": "A Nova identity must not read an invoice owned by the Atlas workspace.",
+        "kind": "access-control",
+        "severity": "critical",
+        "standard": "OWASP API1:2023 BOLA",
+        "status": "pass",
+        "durationMs": 2,
+        "evidence": {
+          "expected": "Unauthorized attempt is denied with 401, 403, 404",
+          "observed": "Boundary held with HTTP 404",
+          "request": "GET /api/invoices/inv_atlas_101 as novaMember",
+          "responseStatus": 404
+        },
+        "remediation": "Centralize authorization, deny by default, and verify the active identity against the requested tenant, object, and action on every request."
+      },
+      {
+        "id": "BC-AUTHZ-002",
+        "title": "Administrative function boundary",
+        "description": "A member must not create workspace invitations reserved for administrators.",
+        "kind": "access-control",
+        "severity": "critical",
+        "standard": "OWASP API5:2023 BFLA",
+        "status": "pass",
+        "durationMs": 1,
+        "evidence": {
+          "expected": "Unauthorized attempt is denied with 401, 403, 404",
+          "observed": "Boundary held with HTTP 403",
+          "request": "POST /api/teams/atlas/invitations as atlasMember",
+          "responseStatus": 403
+        },
+        "remediation": "Centralize authorization, deny by default, and verify the active identity against the requested tenant, object, and action on every request."
+      },
+      {
+        "id": "BC-AUTHN-001",
+        "title": "Export authentication boundary",
+        "description": "Private exports must never be retrievable without an authenticated session.",
+        "kind": "access-control",
+        "severity": "high",
+        "standard": "OWASP API2:2023 Broken Authentication",
+        "status": "pass",
+        "durationMs": 0,
+        "evidence": {
+          "expected": "Unauthorized attempt is denied with 401, 403, 404",
+          "observed": "Boundary held with HTTP 401",
+          "request": "GET /api/exports/exp_atlas_q3 anonymously",
+          "responseStatus": 401
+        },
+        "remediation": "Centralize authorization, deny by default, and verify the active identity against the requested tenant, object, and action on every request."
+      },
+      {
+        "id": "BC-PROP-001",
+        "title": "Profile privilege immutability",
+        "description": "A profile update must not accept server controlled role fields from the request body.",
+        "kind": "property-policy",
+        "severity": "high",
+        "standard": "OWASP API3:2023 BOPLA",
+        "status": "pass",
+        "durationMs": 0,
+        "evidence": {
+          "expected": "Privileged values rejected: $.profile.role",
+          "observed": "Response preserved the server controlled properties",
+          "request": "PATCH /api/profile as atlasMember",
+          "responseStatus": 200
+        },
+        "remediation": "Replace broad object assignment with an explicit writable field allowlist and enforce privileged property changes in a separate authorization path."
+      },
+      {
+        "id": "BC-FLOW-001",
+        "title": "Password reset throttling",
+        "description": "Repeated reset requests must hit a predictable business flow throttle.",
+        "kind": "rate-limit",
+        "severity": "high",
+        "standard": "OWASP API4:2023 Resource Consumption",
+        "status": "pass",
+        "durationMs": 4,
+        "evidence": {
+          "expected": "At least one of 6 requests is throttled with HTTP 429",
+          "observed": "Request 5 triggered the throttle",
+          "request": "POST /api/password-reset anonymously",
+          "responseStatus": 429
+        },
+        "remediation": "Apply identity and network aware throttling to the business action, return 429, and include retry guidance without leaking account state."
+      },
+      {
+        "id": "BC-CORS-001",
+        "title": "Credentialed origin allowlist",
+        "description": "A hostile origin must not receive browser permission to read session data.",
+        "kind": "cors",
+        "severity": "medium",
+        "standard": "OWASP API8:2023 Security Misconfiguration",
+        "status": "pass",
+        "durationMs": 0,
+        "evidence": {
+          "expected": "Untrusted origin https://rogue.example.test is not allowed",
+          "observed": "No CORS permission was granted",
+          "request": "GET /api/session anonymously",
+          "responseStatus": 200
+        },
+        "remediation": "Use an explicit origin allowlist and never reflect or wildcard untrusted origins on credentialed responses."
+      },
+      {
+        "id": "BC-HEAD-001",
+        "title": "Browser defense policy",
+        "description": "HTML responses must ship an explicit CSP and MIME sniffing protection.",
+        "kind": "headers",
+        "severity": "medium",
+        "standard": "OWASP ASVS 5.0 V3 Web Frontend Security",
+        "status": "pass",
+        "durationMs": 0,
+        "evidence": {
+          "expected": "Required response policy: content-security-policy, x-content-type-options, referrer-policy",
+          "observed": "Every required browser defense was present",
+          "request": "GET /preview?name=Bordercase anonymously",
+          "responseStatus": 200
+        },
+        "remediation": "Set browser security headers at the application edge and regression test the exact policy served by sensitive routes."
+      },
+      {
+        "id": "BC-XSS-001",
+        "title": "Untrusted preview encoding",
+        "description": "User supplied display text must be encoded before it enters an HTML response.",
+        "kind": "reflection",
+        "severity": "high",
+        "standard": "OWASP Top 10 A03:2021 Injection",
+        "status": "pass",
+        "durationMs": 0,
+        "evidence": {
+          "expected": "The raw HTML payload is encoded before rendering",
+          "observed": "The response encoded the untrusted value",
+          "request": "GET /preview?name=%3Cimg%20src%3Dx%20onerror%3Dalert(%22bordercase%22)%3E anonymously",
+          "responseStatus": 200
+        },
+        "remediation": "Encode untrusted values for their output context and keep CSP as defense in depth, not as a substitute for safe rendering."
+      }
+    ]
+  }
+}
