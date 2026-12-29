@@ -49,7 +49,7 @@ function escapeHtml(value: string): string {
 }
 
 export function buildFixture(mode: FixtureMode): FastifyInstance {
-  const app = Fastify({ logger: false });
+  const app = Fastify({ logger: false, bodyLimit: 16 * 1024 });
   const resetAttempts = new Map<string, number>();
   const profile = {
     id: 'usr_atlas_1',
@@ -57,6 +57,16 @@ export function buildFixture(mode: FixtureMode): FastifyInstance {
     displayName: 'Atlas Member',
     role: 'member',
   };
+
+  app.addHook('onRequest', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    reply.header('Cross-Origin-Resource-Policy', 'same-origin');
+    const site = request.headers['sec-fetch-site'];
+    if (!['127.0.0.1', 'localhost'].includes(request.hostname) ||
+        (site && site !== 'same-origin' && site !== 'none')) {
+      return reply.code(403).send({ error: 'local_fixture_only' });
+    }
+  });
 
   app.addHook('onSend', async (_request, reply, payload) => {
     if (mode === 'hardened') {

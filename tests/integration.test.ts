@@ -24,6 +24,18 @@ afterAll(async () => {
 });
 
 describe('security contract', () => {
+  it('keeps both lab fixtures local and out of browser caches', async () => {
+    for (const server of [vulnerable, hardened]) {
+      const health = await server.inject({ url: '/health' });
+      expect(health.statusCode).toBe(200);
+      expect(health.headers['cache-control']).toBe('no-store');
+      for (const headers of [{ host: 'other.example' }, { 'sec-fetch-site': 'cross-site' }]) {
+        const response = await server.inject({ url: '/health', headers });
+        expect(response.statusCode).toBe(403);
+      }
+    }
+  });
+
   it('proves every seeded weakness in the vulnerable fixture', async () => {
     const report = await runSuite(
       createSecuritySuite(urlOf(vulnerable), 'vulnerable integration fixture'),
